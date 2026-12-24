@@ -295,7 +295,8 @@ jobs:
                       val channel = NotificationChannel(channelId, "SEBBAQ floating assistant", NotificationManager.IMPORTANCE_LOW)
                       getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
                   }
-                  val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
+                  val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
+                  val notification = builder
                       .setContentTitle("SEBBAQ AI يعمل")
                       .setContentText("اضغط شعار S لفتح المساعد")
                       .setSmallIcon(android.R.drawable.ic_btn_speak_now)

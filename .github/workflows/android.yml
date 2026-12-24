@@ -1,4 +1,3 @@
-
 name: Build SEBBAQ AI APK
 
 on:
@@ -35,7 +34,7 @@ jobs:
           mkdir -p extracted
           unzip -q SEBBAQ-Android-Starter.zip -d extracted
 
-          PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          PROJECT_FILE=$(find extracted -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -print -quit)
 
           if [ -z "$PROJECT_FILE" ]; then
             echo "Android project settings file not found"
@@ -44,7 +43,7 @@ jobs:
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-        
+
       - name: Fix Android manifest theme
         shell: bash
         run: |
@@ -52,8 +51,25 @@ jobs:
             sed -i "s|android:style/Theme.Material.Translucent.NoTitleBar|@android:style/Theme.Translucent.NoTitleBar|g" "$file"
           done
 
+      - name: Align Java and Kotlin JVM targets
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/align-jvm.init.gradle" <<'GRADLE'
+          allprojects {
+            tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+              sourceCompatibility = "17"
+              targetCompatibility = "17"
+            }
+            tasks.configureEach { task ->
+              if (task.class.name.contains("KotlinCompile")) {
+                task.kotlinOptions.jvmTarget = "17"
+              }
+            }
+          }
+          GRADLE
+
       - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+        run: gradle -I "$RUNNER_TEMP/align-jvm.init.gradle" -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

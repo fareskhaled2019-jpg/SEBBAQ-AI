@@ -47,6 +47,307 @@ jobs:
           PROJECT_DIR="$(dirname "$PROJECT_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Apply SEBBAQ AI interface and S bubble
+        shell: bash
+        run: |
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/sebbaq/ai"
+          cat > "$PROJECT_DIR/app/src/main/java/com/sebbaq/ai/MainActivity.kt" <<'KOTLIN'
+          package com.sebbaq.ai
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.net.Uri
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.view.Gravity
+          import android.view.View
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+
+          class MainActivity : Activity() {
+              private val bg = Color.rgb(7, 12, 27)
+              private val panel = Color.rgb(15, 24, 46)
+              private val cyan = Color.rgb(44, 220, 239)
+              private val muted = Color.rgb(157, 174, 199)
+              private var drawer: LinearLayout? = null
+
+              private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+              private fun shape(color: Int, stroke: Int = Color.TRANSPARENT, radius: Int = 18): GradientDrawable =
+                  GradientDrawable().apply {
+                      setColor(color)
+                      cornerRadius = dp(radius).toFloat()
+                      if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+                  }
+              private fun label(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
+                  TextView(this).apply {
+                      text = value
+                      textSize = size
+                      setTextColor(color)
+                      if (bold) setTypeface(typeface, Typeface.BOLD)
+                  }
+              private fun button(value: String, onClick: () -> Unit): TextView =
+                  TextView(this).apply {
+                      text = value
+                      textSize = 15f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      setPadding(dp(16), dp(13), dp(16), dp(13))
+                      background = shape(panel, Color.rgb(35, 66, 100), 16)
+                      setOnClickListener { onClick() }
+                  }
+              private fun sectionCard(title: String, subtitle: String, action: () -> Unit): LinearLayout =
+                  LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(16), dp(15), dp(16), dp(15))
+                      background = shape(panel, Color.rgb(29, 51, 79), 18)
+                      addView(label(title, 16f, Color.WHITE, true))
+                      addView(label(subtitle, 12f, muted).apply { setPadding(0, dp(6), 0, dp(12)) })
+                      addView(button("افتح", action))
+                  }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.statusBarColor = bg
+                  window.navigationBarColor = bg
+                  window.decorView.systemUiVisibility = 0
+                  buildScreen()
+              }
+
+              private fun buildScreen() {
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(18), dp(14), dp(18), dp(16))
+                      setBackgroundColor(bg)
+                  }
+                  val top = LinearLayout(this).apply {
+                      gravity = Gravity.CENTER_VERTICAL
+                      orientation = LinearLayout.HORIZONTAL
+                  }
+                  val menu = label("☰", 25f, Color.WHITE, true).apply {
+                      gravity = Gravity.CENTER
+                      setPadding(dp(8), dp(8), dp(14), dp(8))
+                      setOnClickListener { toggleDrawer(root) }
+                  }
+                  top.addView(menu)
+                  val logo = TextView(this).apply {
+                      text = "S"
+                      textSize = 25f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      setTypeface(typeface, Typeface.BOLD)
+                      background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                          intArrayOf(Color.rgb(28, 190, 230), Color.rgb(95, 75, 220))).apply {
+                          shape = GradientDrawable.OVAL
+                          setStroke(dp(2), Color.rgb(107, 231, 255))
+                      }
+                      layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+                  }
+                  top.addView(logo)
+                  val brand = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(10), 0, 0, 0)
+                      addView(label("SEBBAQ AI", 18f, Color.WHITE, true))
+                      addView(label("مساعدك الذكي", 11f, muted))
+                  }
+                  top.addView(brand)
+                  val spacer = View(this)
+                  top.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
+                  top.addView(label("● متصل", 11f, cyan, true))
+                  root.addView(top)
+
+                  val scroll = ScrollView(this)
+                  val content = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(0, dp(28), 0, dp(18))
+                  }
+                  content.addView(label("أهلاً بيك 👋", 27f, Color.WHITE, true))
+                  content.addView(label("أنا SEBBAQ AI، جاهز أساعدك.", 15f, muted).apply {
+                      setPadding(0, dp(7), 0, dp(22))
+                  })
+                  val hero = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setPadding(dp(20), dp(22), dp(20), dp(22))
+                      background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                          intArrayOf(Color.rgb(17, 54, 88), Color.rgb(37, 34, 83))).apply {
+                          cornerRadius = dp(22).toFloat()
+                          setStroke(dp(1), Color.rgb(46, 126, 166))
+                      }
+                  }
+                  val heroS = label("S", 48f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+                  hero.addView(heroS)
+                  hero.addView(label("ابدأ محادثة جديدة", 19f, Color.WHITE, true))
+                  hero.addView(label("اكتب سؤالك أو استخدم الميكروفون", 12f, muted).apply {
+                      setPadding(0, dp(7), 0, 0)
+                  })
+                  content.addView(hero)
+                  content.addView(label("اختصارات سريعة", 17f, Color.WHITE, true).apply {
+                      setPadding(0, dp(24), 0, dp(12))
+                  })
+                  val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                  val web = button("بحث الويب", {
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+                  })
+                  val youtube = button("يوتيوب", {
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com")))
+                  })
+                  shortcuts.addView(web, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+                  shortcuts.addView(youtube, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+                  content.addView(shortcuts)
+                  content.addView(label("جرّب كمان", 17f, Color.WHITE, true).apply {
+                      setPadding(0, dp(22), 0, dp(12))
+                  })
+                  content.addView(sectionCard("المساعد الصوتي", "اتكلم مع SEBBAQ AI بالأوامر الصوتية") {
+                      startActivity(Intent(this, VoiceCommandActivity::class.java))
+                  })
+                  content.addView(label("المحادثة", 17f, Color.WHITE, true).apply {
+                      setPadding(0, dp(22), 0, dp(10))
+                  })
+                  val inputRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      background = shape(panel, Color.rgb(37, 66, 98), 18)
+                      setPadding(dp(8), dp(5), dp(8), dp(5))
+                  }
+                  val input = EditText(this).apply {
+                      hint = "اكتب سؤالك هنا..."
+                      setHintTextColor(muted)
+                      setTextColor(Color.WHITE)
+                      textSize = 14f
+                      setBackgroundColor(Color.TRANSPARENT)
+                      minHeight = dp(48)
+                      setPadding(dp(8), 0, dp(8), 0)
+                  }
+                  inputRow.addView(input, LinearLayout.LayoutParams(0, dp(50), 1f))
+                  val send = button("إرسال") {
+                      val q = input.text.toString().trim()
+                      if (q.isNotEmpty()) {
+                          android.widget.Toast.makeText(this, "واجهة المحادثة جاهزة، وربط الردود الذكية هي الخطوة التالية.", android.widget.Toast.LENGTH_LONG).show()
+                          input.text.clear()
+                      }
+                  }
+                  inputRow.addView(send)
+                  content.addView(inputRow)
+                  content.addView(label("Designed by Fares Khaled", 11f, muted).apply {
+                      gravity = Gravity.CENTER
+                      setPadding(0, dp(26), 0, dp(10))
+                  })
+                  scroll.addView(content)
+                  root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                  setContentView(root)
+              }
+
+              private fun toggleDrawer(root: LinearLayout) {
+                  drawer?.let { root.removeView(it); drawer = null; return }
+                  val panelView = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(16), dp(14), dp(16), dp(14))
+                      background = shape(Color.rgb(12, 21, 41), Color.rgb(38, 100, 139), 18)
+                  }
+                  panelView.addView(label("SEBBAQ AI", 19f, cyan, true))
+                  listOf("محادثة جديدة", "المحادثات السابقة", "الأدوات والخدمات", "الإعدادات", "حول التطبيق").forEach {
+                      panelView.addView(button(it) {
+                          android.widget.Toast.makeText(this, "القسم ده هيتفعل في المرحلة التالية", android.widget.Toast.LENGTH_SHORT).show()
+                      }.apply { setPadding(dp(12), dp(12), dp(12), dp(12)) })
+                  }
+                  panelView.addView(label("Designed by Fares Khaled", 10f, muted).apply {
+                      setPadding(0, dp(14), 0, 0)
+                  })
+                  root.addView(panelView, 1)
+                  drawer = panelView
+              }
+          }
+          KOTLIN
+
+          cat > "$PROJECT_DIR/app/src/main/java/com/sebbaq/ai/BubbleService.kt" <<'KOTLIN'
+          package com.sebbaq.ai
+
+          import android.app.*
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.PixelFormat
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Build
+          import android.os.IBinder
+          import android.view.*
+          import android.widget.TextView
+
+          class BubbleService : Service() {
+              private var windowManager: WindowManager? = null
+              private var bubbleView: View? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  startAsForeground()
+                  showBubble()
+              }
+
+              private fun startAsForeground() {
+                  val channelId = "sebbaq_bubble"
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      val channel = NotificationChannel(channelId, "SEBBAQ floating assistant", NotificationManager.IMPORTANCE_LOW)
+                      getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+                  }
+                  val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
+                      .setContentTitle("SEBBAQ AI يعمل")
+                      .setContentText("اضغط شعار S لفتح المساعد")
+                      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                      .build()
+                  startForeground(41, notification)
+              }
+
+              private fun showBubble() {
+                  windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+                  val logo = TextView(this).apply {
+                      text = "S"
+                      textSize = 25f
+                      gravity = Gravity.CENTER
+                      setTextColor(Color.WHITE)
+                      setTypeface(typeface, Typeface.BOLD)
+                      background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                          intArrayOf(Color.rgb(26, 195, 231), Color.rgb(91, 67, 218))).apply {
+                          shape = GradientDrawable.OVAL
+                          setStroke(3, Color.rgb(133, 239, 255))
+                      }
+                      elevation = 12f
+                      setOnClickListener {
+                          val i = Intent(this@BubbleService, VoiceCommandActivity::class.java)
+                              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                          startActivity(i)
+                      }
+                  }
+                  val size = (56 * resources.displayMetrics.density).toInt()
+                  bubbleView = logo
+                  val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                             else WindowManager.LayoutParams.TYPE_PHONE
+                  val params = WindowManager.LayoutParams(
+                      size, size, type,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      PixelFormat.TRANSLUCENT
+                  ).apply {
+                      gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                      x = 10
+                  }
+                  try { windowManager?.addView(logo, params) } catch (_: Exception) { stopSelf() }
+              }
+
+              override fun onDestroy() {
+                  bubbleView?.let { try { windowManager?.removeView(it) } catch (_: Exception) {} }
+                  bubbleView = null
+                  super.onDestroy()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+          }
+          KOTLIN
+
       - name: Inspect Android source for feature integration
         shell: bash
         run: |

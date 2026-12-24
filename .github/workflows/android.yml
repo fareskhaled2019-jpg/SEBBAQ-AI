@@ -63,38 +63,35 @@ jobs:
           import android.os.Bundle
           import android.provider.Settings
           import android.view.Gravity
+          import android.view.View
           import android.widget.EditText
           import android.widget.LinearLayout
           import android.widget.ScrollView
           import android.widget.TextView
 
           class MainActivity : Activity() {
-              private val bg = Color.rgb(6, 11, 25)
-              private val panel = Color.rgb(15, 25, 47)
-              private val cyan = Color.rgb(48, 220, 239)
-              private val muted = Color.rgb(157, 174, 199)
+              private val bg = Color.rgb(8, 13, 27)
+              private val panel = Color.rgb(18, 27, 47)
+              private val cyan = Color.rgb(57, 211, 232)
+              private val muted = Color.rgb(153, 171, 198)
+              private lateinit var root: LinearLayout
+              private lateinit var messages: LinearLayout
+              private lateinit var scroll: ScrollView
+              private lateinit var input: EditText
+              private lateinit var historyPanel: LinearLayout
+              private var historyVisible = false
+              private var currentChat = "محادثة جديدة"
+              private val prefs by lazy { getSharedPreferences("sebbaq_chats", MODE_PRIVATE) }
               private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-              private fun shape(color: Int, stroke: Int = Color.TRANSPARENT, radius: Int = 18) =
+              private fun rounded(color: Int, stroke: Int = Color.TRANSPARENT, radius: Int = 18) =
                   GradientDrawable().apply {
-                      setColor(color)
-                      cornerRadius = dp(radius).toFloat()
+                      setColor(color); cornerRadius = dp(radius).toFloat()
                       if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
                   }
-              private fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+              private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
                   TextView(this).apply {
-                      text = value
-                      textSize = size
-                      setTextColor(color)
+                      text = value; textSize = size; setTextColor(color)
                       if (bold) setTypeface(typeface, Typeface.BOLD)
-                  }
-              private fun navItem(value: String, onClick: () -> Unit) =
-                  TextView(this).apply {
-                      text = value
-                      textSize = 11f
-                      gravity = Gravity.CENTER
-                      setTextColor(Color.WHITE)
-                      setPadding(dp(3), dp(12), dp(3), dp(12))
-                      setOnClickListener { onClick() }
                   }
 
               override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,177 +99,223 @@ jobs:
                   window.statusBarColor = bg
                   window.navigationBarColor = bg
                   buildScreen()
-                  val bubbleEnabled = getSharedPreferences("sebbaq_settings", MODE_PRIVATE)
+                  val enabled = getSharedPreferences("sebbaq_settings", MODE_PRIVATE)
                       .getBoolean("bubble_enabled", true)
-                  if (bubbleEnabled) ensureBubblePermissionAndStart()
+                  if (enabled) ensureBubblePermissionAndStart()
               }
 
               private fun ensureBubblePermissionAndStart() {
-                  if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
-                      !Settings.canDrawOverlays(this)) {
-                      startActivityForResult(
-                          Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")), 991
-                      )
+                  if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                      startActivityForResult(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          Uri.parse("package:$packageName")), 991)
                   } else startBubbleService()
               }
 
               @Deprecated("Deprecated by Android API; kept for compatibility")
               override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
                   super.onActivityResult(requestCode, resultCode, data)
-                  if (requestCode == 991) {
-                      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
-                          Settings.canDrawOverlays(this)) startBubbleService()
-                      else android.widget.Toast.makeText(this, "اسمح بالظهور فوق التطبيقات لتشغيل الفقاعة", android.widget.Toast.LENGTH_LONG).show()
-                  }
+                  if (requestCode == 991 && (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this))) startBubbleService()
               }
 
               private fun startBubbleService() {
                   try {
                       val service = Intent(this, BubbleService::class.java)
-                      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(service)
-                      else startService(service)
+                      if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
                       getSharedPreferences("sebbaq_settings", MODE_PRIVATE).edit().putBoolean("bubble_enabled", true).apply()
-                  } catch (_: Exception) {
-                      android.widget.Toast.makeText(this, "تعذر تشغيل الفقاعة", android.widget.Toast.LENGTH_SHORT).show()
-                  }
+                  } catch (_: Exception) { }
               }
 
               private fun stopBubbleService() {
-                  try {
-                      stopService(Intent(this, BubbleService::class.java))
-                      getSharedPreferences("sebbaq_settings", MODE_PRIVATE).edit().putBoolean("bubble_enabled", false).apply()
-                      android.widget.Toast.makeText(this, "تم إخفاء الفقاعة", android.widget.Toast.LENGTH_SHORT).show()
-                  } catch (_: Exception) {
-                      android.widget.Toast.makeText(this, "تعذر إخفاء الفقاعة", android.widget.Toast.LENGTH_SHORT).show()
-                  }
+                  stopService(Intent(this, BubbleService::class.java))
+                  getSharedPreferences("sebbaq_settings", MODE_PRIVATE).edit().putBoolean("bubble_enabled", false).apply()
               }
 
               private fun toggleBubble() {
                   val enabled = getSharedPreferences("sebbaq_settings", MODE_PRIVATE).getBoolean("bubble_enabled", true)
-                  if (enabled) stopBubbleService() else ensureBubblePermissionAndStart()
+                  if (enabled) {
+                      stopBubbleService()
+                      android.widget.Toast.makeText(this, "تم إخفاء الفقاعة", android.widget.Toast.LENGTH_SHORT).show()
+                  } else ensureBubblePermissionAndStart()
               }
 
               private fun buildScreen() {
-                  val root = LinearLayout(this).apply {
+                  root = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(dp(18), dp(14), dp(18), dp(10))
+                      setPadding(dp(16), dp(10), dp(16), dp(8))
                       setBackgroundColor(bg)
                   }
 
                   val header = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                      setPadding(0, dp(12), 0, dp(22))
-                  }
-                  header.addView(label("SEBBAQ AI", 25f, Color.WHITE, true))
-                  header.addView(label("لو واقع في مشكلة تعالى هنا", 13f, cyan, true).apply {
-                      setPadding(0, dp(6), 0, 0)
-                  })
-                  root.addView(header)
-
-                  val scroll = ScrollView(this)
-                  val body = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER_HORIZONTAL
-                      setPadding(0, dp(12), 0, dp(20))
-                  }
-                  body.addView(label("أهلاً بيك 👋", 24f, Color.WHITE, true))
-                  body.addView(label("أنا جاهز أسمعك وأساعدك", 14f, muted).apply {
-                      setPadding(0, dp(7), 0, dp(26))
-                  })
-
-                  val micPanel = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                      setPadding(dp(18), dp(25), dp(18), dp(25))
-                      background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                          intArrayOf(Color.rgb(13, 48, 78), Color.rgb(32, 31, 77))).apply {
-                          cornerRadius = dp(26).toFloat()
-                          setStroke(dp(1), Color.rgb(42, 133, 171))
-                      }
-                  }
-                  val mic = TextView(this).apply {
-                      text = "🎙"
-                      textSize = 48f
-                      gravity = Gravity.CENTER
-                      setTextColor(Color.WHITE)
-                      background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                          intArrayOf(Color.rgb(28, 192, 225), Color.rgb(91, 72, 211))).apply {
-                          shape = GradientDrawable.OVAL
-                          setStroke(dp(3), Color.rgb(125, 235, 255))
-                      }
-                      elevation = dp(8).toFloat()
-                      layoutParams = LinearLayout.LayoutParams(dp(112), dp(112))
-                      setOnClickListener {
-                          startActivity(Intent(this@MainActivity, VoiceCommandActivity::class.java))
-                      }
-                  }
-                  micPanel.addView(mic)
-                  micPanel.addView(label("اضغط واتكلم", 19f, Color.WHITE, true).apply {
-                      setPadding(0, dp(18), 0, dp(5))
-                  })
-                  micPanel.addView(label("تحكم في موبايلك بصوتك", 12f, muted))
-                  body.addView(micPanel, LinearLayout.LayoutParams(-1, -2))
-
-                  body.addView(label("اكتب رسالتك", 16f, Color.WHITE, true).apply {
-                      setPadding(0, dp(26), 0, dp(10))
-                  })
-                  val inputRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
-                      background = shape(panel, Color.rgb(38, 74, 107), 17)
-                      setPadding(dp(8), dp(5), dp(8), dp(5))
+                      setPadding(dp(4), dp(8), dp(4), dp(14))
                   }
-                  val input = EditText(this).apply {
-                      hint = "اكتب سؤالك هنا..."
-                      setHintTextColor(muted)
-                      setTextColor(Color.WHITE)
-                      textSize = 14f
-                      setBackgroundColor(Color.TRANSPARENT)
-                      minHeight = dp(48)
-                      setPadding(dp(8), 0, dp(8), 0)
+                  val menu = text("☰", 25f, Color.WHITE, true).apply {
+                      gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(14), dp(8))
+                      setOnClickListener { toggleHistory() }
                   }
-                  inputRow.addView(input, LinearLayout.LayoutParams(0, dp(50), 1f))
-                  val send = TextView(this).apply {
-                      text = "إرسال"
-                      gravity = Gravity.CENTER
-                      textSize = 13f
-                      setTextColor(Color.WHITE)
-                      setPadding(dp(14), dp(13), dp(14), dp(13))
-                      background = shape(Color.rgb(26, 120, 157), Color.rgb(67, 190, 218), 14)
-                      setOnClickListener {
-                          if (input.text.toString().trim().isNotEmpty()) {
-                              android.widget.Toast.makeText(this@MainActivity,
-                                  "ربط الردود الذكية هنعمله في الخطوة التالية", android.widget.Toast.LENGTH_LONG).show()
-                              input.text.clear()
-                          }
-                      }
+                  header.addView(menu)
+                  val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  brand.addView(text("SEBBAQ AI", 21f, Color.WHITE, true))
+                  brand.addView(text("لو واقع في مشكلة تعالى هنا", 11f, cyan, true))
+                  header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+                  val newChat = text("＋", 28f, cyan, true).apply {
+                      gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(8), 0)
+                      setOnClickListener { newConversation() }
                   }
-                  inputRow.addView(send)
-                  body.addView(inputRow)
-                  scroll.addView(body)
-                  root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                  header.addView(newChat)
+                  root.addView(header)
 
-                  val bottom = LinearLayout(this).apply {
+                  historyPanel = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      background = rounded(panel, Color.rgb(38, 62, 91), 16)
+                      setPadding(dp(12), dp(10), dp(12), dp(10))
+                      visibility = View.GONE
+                  }
+                  root.addView(historyPanel, LinearLayout.LayoutParams(-1, -2))
+                  refreshHistory()
+
+                  scroll = ScrollView(this).apply { isFillViewport = true }
+                  messages = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(2), dp(16), dp(2), dp(18))
+                  }
+                  scroll.addView(messages)
+                  root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                  showWelcome()
+
+                  val composer = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER
-                      background = shape(Color.rgb(11, 19, 37), Color.rgb(29, 52, 80), 18)
+                      gravity = Gravity.CENTER_VERTICAL
+                      background = rounded(panel, Color.rgb(45, 76, 108), 20)
+                      setPadding(dp(8), dp(4), dp(8), dp(4))
                   }
-                  val items = listOf(
-                      "الرئيسية" to { android.widget.Toast.makeText(this, "الرئيسية", android.widget.Toast.LENGTH_SHORT).show() },
-                      "المحادثات" to { android.widget.Toast.makeText(this, "المحادثات هتتفعّل مع الردود الذكية", android.widget.Toast.LENGTH_SHORT).show() },
-                      "الإعدادات" to { startActivity(Intent(Settings.ACTION_SETTINGS)) },
-                      "الفقاعة تشغيل/إخفاء" to { toggleBubble() }
-                  )
-                  items.forEach { (name, click) ->
-                      bottom.addView(navItem(name, click), LinearLayout.LayoutParams(0, dp(48), 1f))
+                  val mic = text("🎙", 22f, cyan).apply {
+                      gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(10), dp(8))
+                      setOnClickListener { startActivity(Intent(this@MainActivity, VoiceCommandActivity::class.java)) }
                   }
-                  root.addView(bottom)
-                  root.addView(label("Designed by Fares Khaled", 10f, muted).apply {
+                  composer.addView(mic)
+                  input = EditText(this).apply {
+                      hint = "اسأل سبّاق أي حاجة..."
+                      setHintTextColor(muted); setTextColor(Color.WHITE); textSize = 14f
+                      textDirection = View.TEXT_DIRECTION_RTL
+                      setBackgroundColor(Color.TRANSPARENT)
+                      setSingleLine(false); maxLines = 4
+                      setPadding(dp(5), dp(8), dp(5), dp(8))
+                  }
+                  composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+                  val send = text("➤", 22f, Color.WHITE, true).apply {
                       gravity = Gravity.CENTER
-                      setPadding(0, dp(8), 0, dp(2))
+                      background = rounded(Color.rgb(28, 133, 166), radius = 15)
+                      setPadding(dp(13), dp(9), dp(13), dp(9))
+                      setOnClickListener { sendMessage() }
+                  }
+                  composer.addView(send)
+                  root.addView(composer)
+
+                  val nav = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                      setPadding(0, dp(8), 0, 0)
+                  }
+                  nav.addView(navButton("الرئيسية") { scroll.smoothScrollTo(0, 0) }, LinearLayout.LayoutParams(0, dp(42), 1f))
+                  nav.addView(navButton("محادثة جديدة") { newConversation() }, LinearLayout.LayoutParams(0, dp(42), 1f))
+                  nav.addView(navButton("الفقاعة") { toggleBubble() }, LinearLayout.LayoutParams(0, dp(42), 1f))
+                  nav.addView(navButton("الإعدادات") { startActivity(Intent(Settings.ACTION_SETTINGS)) }, LinearLayout.LayoutParams(0, dp(42), 1f))
+                  root.addView(nav)
+                  root.addView(text("Designed by Fares Khaled", 10f, muted).apply {
+                      gravity = Gravity.CENTER; setPadding(0, dp(5), 0, 0)
                   })
                   setContentView(root)
+              }
+
+              private fun navButton(title: String, action: () -> Unit) = text(title, 10f, muted, true).apply {
+                  gravity = Gravity.CENTER
+                  setOnClickListener { action() }
+              }
+
+              private fun showWelcome() {
+                  messages.removeAllViews()
+                  val welcome = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setPadding(dp(12), dp(44), dp(12), dp(30))
+                  }
+                  welcome.addView(text("أهلاً بيك 👋", 25f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+                  welcome.addView(text("أنا سبّاق، مساعدك الصوتي", 15f, cyan, true).apply {
+                      gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(8))
+                  })
+                  welcome.addView(text("اكتب رسالتك أو اضغط على المايك وابدأ", 13f, muted).apply { gravity = Gravity.CENTER })
+                  messages.addView(welcome, LinearLayout.LayoutParams(-1, -2))
+              }
+
+              private fun addMessage(value: String, user: Boolean) {
+                  val bubble = TextView(this).apply {
+                      text = value; textSize = 14f; setTextColor(Color.WHITE)
+                      setPadding(dp(14), dp(11), dp(14), dp(11))
+                      background = rounded(if (user) Color.rgb(26, 105, 139) else panel,
+                          if (user) Color.rgb(53, 173, 203) else Color.rgb(42, 62, 89), 18)
+                      textDirection = View.TEXT_DIRECTION_RTL
+                  }
+                  val line = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = if (user) Gravity.END else Gravity.START
+                      setPadding(dp(4), dp(5), dp(4), dp(5))
+                      addView(bubble, LinearLayout.LayoutParams(-2, -2).apply { width = (resources.displayMetrics.widthPixels * 0.78f).toInt() })
+                  }
+                  messages.addView(line)
+                  scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+              }
+
+              private fun sendMessage() {
+                  val value = input.text.toString().trim()
+                  if (value.isEmpty()) return
+                  if (messages.childCount == 1 && currentChat == "محادثة جديدة") currentChat = value.take(28)
+                  addMessage(value, true)
+                  saveHistory(value)
+                  addMessage("واجهة المحادثة جاهزة. الردود الذكية هتتفعّل بعد ربط خدمة الذكاء الاصطناعي.", false)
+                  input.text.clear()
+              }
+
+              private fun saveHistory(value: String) {
+                  val old = prefs.getString("history", "") ?: ""
+                  val updated = (listOf(value.take(45)) + old.split("\n").filter { it.isNotBlank() }).distinct().take(20)
+                  prefs.edit().putString("history", updated.joinToString("\n")).apply()
+                  refreshHistory()
+              }
+
+              private fun refreshHistory() {
+                  if (!::historyPanel.isInitialized) return
+                  historyPanel.removeAllViews()
+                  historyPanel.addView(text("المحادثات السابقة", 14f, Color.WHITE, true))
+                  val entries = (prefs.getString("history", "") ?: "").split("\n").filter { it.isNotBlank() }
+                  if (entries.isEmpty()) historyPanel.addView(text("لسه مفيش محادثات محفوظة", 12f, muted))
+                  entries.forEach { entry ->
+                      val item = text("•  $entry", 12f, muted).apply {
+                          setPadding(0, dp(9), 0, dp(9))
+                          setOnClickListener {
+                              currentChat = entry
+                              showWelcome()
+                              addMessage(entry, true)
+                              historyPanel.visibility = View.GONE
+                              historyVisible = false
+                          }
+                      }
+                      historyPanel.addView(item)
+                  }
+              }
+
+              private fun toggleHistory() {
+                  historyVisible = !historyVisible
+                  historyPanel.visibility = if (historyVisible) View.VISIBLE else View.GONE
+                  if (historyVisible) refreshHistory()
+              }
+
+              private fun newConversation() {
+                  currentChat = "محادثة جديدة"
+                  input.text.clear()
+                  showWelcome()
+                  historyPanel.visibility = View.GONE
+                  historyVisible = false
               }
           }
           KOTLIN

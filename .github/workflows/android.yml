@@ -44,14 +44,7 @@ jobs:
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Fix JVM target
-        shell: bash
-        run: |
-          find "$PROJECT_DIR" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -print0 | while IFS= read -r -d '' FILE; do
-            sed -i 's/VERSION_1_8/VERSION_17/g; s/sourceCompatibility = 1.8/sourceCompatibility = 17/g; s/targetCompatibility = 1.8/targetCompatibility = 17/g' "$FILE"
-          done
-
+        
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 

@@ -54,18 +54,14 @@ jobs:
             sed -i "s|android:style/Theme.Material.Translucent.NoTitleBar|@android:style/Theme.Translucent.NoTitleBar|g" "$file"
           done
 
-      - name: Align Java and Kotlin JVM targets
+      - name: Align Kotlin JVM target with Android Java target
         shell: bash
         run: |
           cat > "$RUNNER_TEMP/align-jvm.init.gradle" <<'GRADLE'
           allprojects {
-            tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-              sourceCompatibility = "17"
-              targetCompatibility = "17"
-            }
             tasks.configureEach { task ->
               if (task.class.name.contains("KotlinCompile")) {
-                task.kotlinOptions.jvmTarget = "17"
+                task.kotlinOptions.jvmTarget = "1.8"
               }
             }
           }

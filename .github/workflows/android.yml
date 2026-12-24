@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           find "$PROJECT_DIR" -type f -name AndroidManifest.xml -print0 | while IFS= read -r -d "" file; do
-            sed -i "s|Theme.Material.Translucent.NoTitleBar|@android:style/Theme.Translucent.NoTitleBar|g" "$file"
+            sed -i "s|android:style/Theme.Material.Translucent.NoTitleBar|@android:style/Theme.Translucent.NoTitleBar|g" "$file"
           done
 
       - name: Build APK

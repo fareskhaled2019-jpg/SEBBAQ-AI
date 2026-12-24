@@ -129,9 +129,25 @@ jobs:
                       val service = Intent(this, BubbleService::class.java)
                       if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(service)
                       else startService(service)
+                      getSharedPreferences("sebbaq_settings", MODE_PRIVATE).edit().putBoolean("bubble_enabled", true).apply()
                   } catch (_: Exception) {
                       android.widget.Toast.makeText(this, "تعذر تشغيل الفقاعة", android.widget.Toast.LENGTH_SHORT).show()
                   }
+              }
+
+              private fun stopBubbleService() {
+                  try {
+                      stopService(Intent(this, BubbleService::class.java))
+                      getSharedPreferences("sebbaq_settings", MODE_PRIVATE).edit().putBoolean("bubble_enabled", false).apply()
+                      android.widget.Toast.makeText(this, "تم إخفاء الفقاعة", android.widget.Toast.LENGTH_SHORT).show()
+                  } catch (_: Exception) {
+                      android.widget.Toast.makeText(this, "تعذر إخفاء الفقاعة", android.widget.Toast.LENGTH_SHORT).show()
+                  }
+              }
+
+              private fun toggleBubble() {
+                  val enabled = getSharedPreferences("sebbaq_settings", MODE_PRIVATE).getBoolean("bubble_enabled", true)
+                  if (enabled) stopBubbleService() else ensureBubblePermissionAndStart()
               }
 
               private fun buildScreen() {
@@ -244,7 +260,7 @@ jobs:
                       "الرئيسية" to { android.widget.Toast.makeText(this, "الرئيسية", android.widget.Toast.LENGTH_SHORT).show() },
                       "المحادثات" to { android.widget.Toast.makeText(this, "المحادثات هتتفعّل مع الردود الذكية", android.widget.Toast.LENGTH_SHORT).show() },
                       "الإعدادات" to { startActivity(Intent(Settings.ACTION_SETTINGS)) },
-                      "إظهار الفقاعة" to { ensureBubblePermissionAndStart() }
+                      "الفقاعة تشغيل/إخفاء" to { toggleBubble() }
                   )
                   items.forEach { (name, click) ->
                       bottom.addView(navItem(name, click), LinearLayout.LayoutParams(0, dp(48), 1f))

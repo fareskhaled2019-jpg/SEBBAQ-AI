@@ -377,6 +377,203 @@ jobs:
           }
           GRADLE
 
+      - name: Add voice commands for installed apps and device volume
+        shell: bash
+        run: |
+          cat > "$PROJECT_DIR/app/src/main/java/com/sebbaq/ai/VoiceCommandActivity.kt" <<'KOTLIN'
+          package com.sebbaq.ai
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.media.AudioManager
+          import android.os.Bundle
+          import android.speech.RecognizerIntent
+          import android.view.Gravity
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import java.util.Locale
+
+          class VoiceCommandActivity : Activity() {
+              private lateinit var status: TextView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.statusBarColor = android.graphics.Color.rgb(7, 12, 27)
+                  window.navigationBarColor = android.graphics.Color.rgb(7, 12, 27)
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setPadding(28, 28, 28, 28)
+                      setBackgroundColor(android.graphics.Color.rgb(7, 12, 27))
+                  }
+                  val logo = TextView(this).apply {
+                      text = "S"
+                      textSize = 48f
+                      gravity = Gravity.CENTER
+                      setTextColor(android.graphics.Color.WHITE)
+                  }
+                  root.addView(logo)
+                  val title = TextView(this).apply {
+                      text = "SEBBAQ AI"
+                      textSize = 24f
+                      setTextColor(android.graphics.Color.WHITE)
+                      gravity = Gravity.CENTER
+                  }
+                  root.addView(title)
+                  status = TextView(this).apply {
+                      text = "قول الأمر اللي عايز تنفذه"
+                      textSize = 16f
+                      setTextColor(android.graphics.Color.rgb(44, 220, 239))
+                      gravity = Gravity.CENTER
+                      setPadding(0, 20, 0, 20)
+                  }
+                  root.addView(status)
+                  val speak = TextView(this).apply {
+                      text = "🎙 اتكلم دلوقتي"
+                      textSize = 18f
+                      gravity = Gravity.CENTER
+                      setTextColor(android.graphics.Color.WHITE)
+                      setPadding(28, 18, 28, 18)
+                      setBackgroundColor(android.graphics.Color.rgb(24, 112, 151))
+                      setOnClickListener { listen() }
+                  }
+                  root.addView(speak)
+                  setContentView(root)
+                  listen()
+              }
+
+              private fun listen() {
+                  if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+                      status.text = "التعرف على الصوت غير متاح على الجهاز"
+                      return
+                  }
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
+                      putExtra(RecognizerIntent.EXTRA_PROMPT, "قول: افتح واتساب أو علي الصوت")
+                      putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                  }
+                  try {
+                      status.text = "بسمعك..."
+                      startActivityForResult(intent, 700)
+                  } catch (_: Exception) {
+                      status.text = "مش قادر أشغل خدمة الصوت دلوقتي"
+                  }
+              }
+
+              @Deprecated("Deprecated by Android API; kept for broad device compatibility")
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode != 700) return
+                  if (resultCode == RESULT_OK) {
+                      val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+                      status.text = spoken
+                      executeCommand(spoken)
+                  } else {
+                      status.text = "ما سمعتش الأمر، اضغط واتكلم تاني"
+                  }
+              }
+
+              private fun clean(value: String): String = value.lowercase(Locale.ROOT)
+                  .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+                  .replace("ة", "ه").replace("ى", "ي").trim()
+
+              private fun executeCommand(raw: String) {
+                  val command = clean(raw)
+                  val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                  when {
+                      listOf("علي الصوت", "اعلي الصوت", "ارفع الصوت", "زود الصوت", "عليلي الصوت", "ارفعلي الصوت").any { command.contains(it) } -> {
+                          repeat(3) { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0) }
+                          done("رفعت صوت الوسائط")
+                      }
+                      listOf("وطي الصوت", "قلل الصوت", "خفض الصوت", "وطيلي الصوت").any { command.contains(it) } -> {
+                          repeat(3) { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0) }
+                          done("وطيّت صوت الوسائط")
+                      }
+                      listOf("اكتم الصوت", "اقفل الصوت", "صامت", "اسكت الصوت").any { command.contains(it) } -> {
+                          audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+                          done("كتمت صوت الوسائط")
+                      }
+                      command.contains("افتح الاعدادات") || command.contains("الاعدادات") -> launch(Intent(android.provider.Settings.ACTION_SETTINGS))
+                      command.contains("افتح الكاميرا") || command == "الكاميرا" -> launch(Intent("android.media.action.IMAGE_CAPTURE"))
+                      command.contains("افتح الصور") || command.contains("المعرض") -> {
+                          val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)
+                          launch(i)
+                      }
+                      command.contains("الشاشه الرئيسيه") || command.contains("ارجع للرئيسيه") -> {
+                          launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                      }
+                      else -> openInstalledApp(command)
+                  }
+              }
+
+              private fun openInstalledApp(command: String) {
+                  val target = command.replace("من فضلك", "").replace("لو سمحت", "")
+                      .replace("افتح", "").replace("شغل", "").replace("روح ل", "").trim()
+                  val aliases = mapOf(
+                      "واتساب" to listOf("whatsapp", "واتساب"),
+                      "واتس" to listOf("whatsapp", "واتساب"),
+                      "فيسبوك" to listOf("facebook", "فيسبوك"),
+                      "ماسنجر" to listOf("messenger", "ماسنجر"),
+                      "تيك توك" to listOf("tiktok", "تيك توك"),
+                      "انستجرام" to listOf("instagram", "انستجرام"),
+                      "تلجرام" to listOf("telegram", "تلجرام"),
+                      "تيليجرام" to listOf("telegram", "تلجرام"),
+                      "كروم" to listOf("chrome", "كروم"),
+                      "يوتيوب" to listOf("youtube", "يوتيوب")
+                  )
+                  val keys = aliases.entries.firstOrNull { target.contains(it.key) }?.value ?: listOf(target)
+                  val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                  val matches = packageManager.queryIntentActivities(main, 0)
+                  val match = matches.firstOrNull { info ->
+                      val appName = clean(info.loadLabel(packageManager).toString())
+                      keys.any { key -> appName.contains(clean(key)) || clean(key).contains(appName) }
+                  }
+                  if (match != null) {
+                      val launchIntent = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName)
+                      if (launchIntent != null) {
+                          launch(launchIntent)
+                          return
+                      }
+                  }
+                  status.text = "مش لاقي التطبيق: $target"
+                  Toast.makeText(this, "مش لاقي التطبيق ده على الجهاز", Toast.LENGTH_LONG).show()
+              }
+
+              private fun launch(intent: Intent) {
+                  try {
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      startActivity(intent)
+                      finish()
+                  } catch (_: Exception) {
+                      status.text = "مش قادر أفتح التطبيق ده"
+                  }
+              }
+
+              private fun done(message: String) {
+                  status.text = message
+                  Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                  window.decorView.postDelayed({ finish() }, 900)
+              }
+          }
+          KOTLIN
+
+          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          python3 - "$MANIFEST" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          if 'android.permission.MODIFY_AUDIO_SETTINGS' not in s:
+              s = s.replace('<application', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n    <queries>\\n        <intent>\\n            <action android:name="android.intent.action.MAIN" />\\n            <category android:name="android.intent.category.LAUNCHER" />\\n        </intent>\\n    </queries>\\n    <application', 1)
+          elif '<queries>' not in s:
+              s = s.replace('<application', '<queries>\\n        <intent>\\n            <action android:name="android.intent.action.MAIN" />\\n            <category android:name="android.intent.category.LAUNCHER" />\\n        </intent>\\n    </queries>\\n    <application', 1)
+          if 'android:name=".VoiceCommandActivity"' not in s:
+              s = s.replace('</application>', '        <activity android:name=".VoiceCommandActivity" android:exported="false" />\\n    </application>')
+          p.write_text(s)
+          PY
+
       - name: Build APK
         run: gradle -I "$RUNNER_TEMP/align-jvm.init.gradle" -p "$PROJECT_DIR" assembleDebug
 

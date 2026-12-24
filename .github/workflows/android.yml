@@ -566,11 +566,11 @@ jobs:
           p = Path(sys.argv[1])
           s = p.read_text()
           if 'android.permission.MODIFY_AUDIO_SETTINGS' not in s:
-              s = s.replace('<application', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n    <queries>\\n        <intent>\\n            <action android:name="android.intent.action.MAIN" />\\n            <category android:name="android.intent.category.LAUNCHER" />\\n        </intent>\\n    </queries>\\n    <application', 1)
+              s = s.replace('<application', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <queries>\n        <intent>\n            <action android:name="android.intent.action.MAIN" />\n            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n    </queries>\n    <application', 1)
           elif '<queries>' not in s:
-              s = s.replace('<application', '<queries>\\n        <intent>\\n            <action android:name="android.intent.action.MAIN" />\\n            <category android:name="android.intent.category.LAUNCHER" />\\n        </intent>\\n    </queries>\\n    <application', 1)
+              s = s.replace('<application', '<queries>\n        <intent>\n            <action android:name="android.intent.action.MAIN" />\n            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n    </queries>\n    <application', 1)
           if 'android:name=".VoiceCommandActivity"' not in s:
-              s = s.replace('</application>', '        <activity android:name=".VoiceCommandActivity" android:exported="false" />\\n    </application>')
+              s = s.replace('</application>', '        <activity android:name=".VoiceCommandActivity" android:exported="false" />\n    </application>')
           p.write_text(s)
           PY
 

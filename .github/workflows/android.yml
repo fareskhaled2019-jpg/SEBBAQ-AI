@@ -102,7 +102,9 @@ jobs:
                   window.statusBarColor = bg
                   window.navigationBarColor = bg
                   buildScreen()
-                  ensureBubblePermissionAndStart()
+                  val bubbleEnabled = getSharedPreferences("sebbaq_settings", MODE_PRIVATE)
+                      .getBoolean("bubble_enabled", true)
+                  if (bubbleEnabled) ensureBubblePermissionAndStart()
               }
 
               private fun ensureBubblePermissionAndStart() {

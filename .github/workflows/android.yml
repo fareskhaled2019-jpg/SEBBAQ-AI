@@ -117,6 +117,44 @@ jobs:
                   window.navigationBarColor = bg
                   window.decorView.systemUiVisibility = 0
                   buildScreen()
+                  ensureBubblePermissionAndStart()
+              }
+
+              private fun ensureBubblePermissionAndStart() {
+                  if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M &&
+                      !Settings.canDrawOverlays(this)) {
+                      val permissionIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          Uri.parse("package:$packageName"))
+                      startActivityForResult(permissionIntent, 991)
+                  } else {
+                      startBubbleService()
+                  }
+              }
+
+              @Deprecated("Deprecated by Android API; kept for compatibility")
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 991) {
+                      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+                          Settings.canDrawOverlays(this)) {
+                          startBubbleService()
+                      } else {
+                          android.widget.Toast.makeText(this, "لازم تسمح بالظهور فوق التطبيقات لتشغيل فقاعة S", android.widget.Toast.LENGTH_LONG).show()
+                      }
+                  }
+              }
+
+              private fun startBubbleService() {
+                  try {
+                      val serviceIntent = Intent(this, BubbleService::class.java)
+                      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                          startForegroundService(serviceIntent)
+                      } else {
+                          startService(serviceIntent)
+                      }
+                  } catch (_: Exception) {
+                      android.widget.Toast.makeText(this, "تعذر تشغيل فقاعة SEBBAQ AI", android.widget.Toast.LENGTH_LONG).show()
+                  }
               }
 
               private fun buildScreen() {
@@ -587,6 +625,10 @@ jobs:
           s = p.read_text()
           if 'android.permission.MODIFY_AUDIO_SETTINGS' not in s:
               s = s.replace('<application', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n    <application', 1)
+          if 'android.permission.SYSTEM_ALERT_WINDOW' not in s:
+              s = s.replace('<application', '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\\n    <application', 1)
+          if 'android:name=".BubbleService"' not in s:
+              s = s.replace('</application>', '        <service android:name=".BubbleService" android:exported="false" />\\n    </application>', 1)
           if '<queries>' not in s:
               s = s.replace('<application', '<queries>\\n        <package android:name="com.whatsapp" />\\n        <package android:name="com.facebook.katana" />\\n        <package android:name="com.facebook.orca" />\\n        <package android:name="com.zhiliaoapp.musically" />\\n        <package android:name="com.instagram.android" />\\n        <package android:name="org.telegram.messenger" />\\n        <package android:name="com.android.chrome" />\\n        <package android:name="com.google.android.youtube" />\\n    </queries>\\n    <application', 1)
           if 'android:name=".VoiceCommandActivity"' not in s:

@@ -47,6 +47,14 @@ jobs:
           PROJECT_DIR="$(dirname "$PROJECT_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Inspect Android source for feature integration
+        shell: bash
+        run: |
+          find "$PROJECT_DIR/app/src/main" -type f -maxdepth 8 -print
+          for file in "$PROJECT_DIR"/app/src/main/java/com/sebbaq/ai/*.kt "$PROJECT_DIR"/app/src/main/AndroidManifest.xml "$PROJECT_DIR"/app/build.gradle; do
+            if [ -f "$file" ]; then echo "===== $file ====="; sed -n '1,260p' "$file"; fi
+          done
+
       - name: Fix Android manifest theme
         shell: bash
         run: |

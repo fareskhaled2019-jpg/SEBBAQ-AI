@@ -1,3 +1,4 @@
+
 name: Build SEBBAQ AI APK
 
 on:
@@ -11,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,17 +33,35 @@ jobs:
         run: |
           mkdir -p extracted
           unzip -q SEBBAQ-Android-Starter.zip -d extracted
+
           SETTINGS_FILE=$(find extracted -type f -name settings.gradle -print -quit)
+
           if [ -z "$SETTINGS_FILE" ]; then
             SETTINGS_FILE=$(find extracted -type f -name settings.gradle.kts -print -quit)
           fi
+
           if [ -z "$SETTINGS_FILE" ]; then
             echo "ERROR: settings.gradle was not found inside the ZIP"
             exit 1
           fi
+
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
+
+      - name: Fix unsupported Android theme
+        shell: bash
+        run: |
+          MANIFEST_FILE=$(find "$PROJECT_DIR" -type f -name AndroidManifest.xml -print -quit)
+
+          if [ -z "$MANIFEST_FILE" ]; then
+            echo "ERROR: AndroidManifest.xml was not found"
+            exit 1
+          fi
+
+          sed -i 's/Theme\.Material\.Translucent\.NoTitleBar/Theme.Translucent.NoTitleBar/g' "$MANIFEST_FILE"
+
+          echo "Updated theme in $MANIFEST_FILE"
 
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" assembleDebug

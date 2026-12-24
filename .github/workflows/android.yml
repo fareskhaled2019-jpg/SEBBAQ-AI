@@ -523,6 +523,26 @@ jobs:
                       "كروم" to listOf("chrome", "كروم"),
                       "يوتيوب" to listOf("youtube", "يوتيوب")
                   )
+                  val knownPackages = mapOf(
+                      "واتساب" to "com.whatsapp",
+                      "واتس" to "com.whatsapp",
+                      "فيسبوك" to "com.facebook.katana",
+                      "ماسنجر" to "com.facebook.orca",
+                      "تيك توك" to "com.zhiliaoapp.musically",
+                      "انستجرام" to "com.instagram.android",
+                      "تلجرام" to "org.telegram.messenger",
+                      "تيليجرام" to "org.telegram.messenger",
+                      "كروم" to "com.android.chrome",
+                      "يوتيوب" to "com.google.android.youtube"
+                  )
+                  val knownPackage = knownPackages.entries.firstOrNull { target.contains(it.key) }?.value
+                  if (knownPackage != null) {
+                      val directIntent = packageManager.getLaunchIntentForPackage(knownPackage)
+                      if (directIntent != null) {
+                          launch(directIntent)
+                          return
+                      }
+                  }
                   val keys = aliases.entries.firstOrNull { target.contains(it.key) }?.value ?: listOf(target)
                   val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                   val matches = packageManager.queryIntentActivities(main, 0)
@@ -566,9 +586,9 @@ jobs:
           p = Path(sys.argv[1])
           s = p.read_text()
           if 'android.permission.MODIFY_AUDIO_SETTINGS' not in s:
-              s = s.replace('<application', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <queries>\n        <intent>\n            <action android:name="android.intent.action.MAIN" />\n            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n    </queries>\n    <application', 1)
-          elif '<queries>' not in s:
-              s = s.replace('<application', '<queries>\n        <intent>\n            <action android:name="android.intent.action.MAIN" />\n            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n    </queries>\n    <application', 1)
+              s = s.replace('<application', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\\n    <application', 1)
+          if '<queries>' not in s:
+              s = s.replace('<application', '<queries>\\n        <package android:name="com.whatsapp" />\\n        <package android:name="com.facebook.katana" />\\n        <package android:name="com.facebook.orca" />\\n        <package android:name="com.zhiliaoapp.musically" />\\n        <package android:name="com.instagram.android" />\\n        <package android:name="org.telegram.messenger" />\\n        <package android:name="com.android.chrome" />\\n        <package android:name="com.google.android.youtube" />\\n    </queries>\\n    <application', 1)
           if 'android:name=".VoiceCommandActivity"' not in s:
               s = s.replace('</application>', '        <activity android:name=".VoiceCommandActivity" android:exported="false" />\n    </application>')
           p.write_text(s)

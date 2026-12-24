@@ -3,7 +3,8 @@ name: Build SEBBAQ AI APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -14,61 +15,54 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Gradle
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Extract project
+      - name: Extract Android project
         shell: bash
         run: |
           mkdir -p extracted
           unzip -q SEBBAQ-Android-Starter.zip -d extracted
 
-          SETTINGS_FILE=$(find extracted -type f -name settings.gradle -print -quit)
+          PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
 
-          if [ -z "$SETTINGS_FILE" ]; then
-            SETTINGS_FILE=$(find extracted -type f -name settings.gradle.kts -print -quit)
-          fi
-
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle was not found inside the ZIP"
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "Android project settings file not found"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project directory: $PROJECT_DIR"
 
-      - name: Fix unsupported Android theme
+      - name: Fix Android theme
         shell: bash
         run: |
           MANIFEST_FILE=$(find "$PROJECT_DIR" -type f -name AndroidManifest.xml -print -quit)
 
           if [ -z "$MANIFEST_FILE" ]; then
-            echo "ERROR: AndroidManifest.xml was not found"
+            echo "AndroidManifest.xml not found"
             exit 1
           fi
 
-          sed -i 's/Theme\.Material\.Translucent\.NoTitleBar/Theme.Translucent.NoTitleBar/g' "$MANIFEST_FILE"
+          sed -i 's/Theme\.Material\.Translucent\.NoTitleBar/Theme.Translucent\.NoTitleBar/g' "$MANIFEST_FILE"
 
-          echo "Updated theme in $MANIFEST_FILE"
-
-      - name: Build debug APK
+      - name: Build APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SEBBAQ-AI-debug-apk
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: SEBBAQ-AI-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
